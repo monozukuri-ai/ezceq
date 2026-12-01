@@ -1,0 +1,17 @@
+[package]
+name = "ezceq-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "BE-Bridge Ver.7.0 CEQ record reader"
+repository.workspace = true
+# The integration tests use the repository's shared CEQ/DXF samples.
+exclude = ["tests/**"]
+
+[dependencies]
+encoding_rs = "0.8"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["maturin>=1.13,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ezceq"
+dynamic = ["version"]
+description = "BE-Bridge Ver.7.0 CEQ record reader with a Rust core"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.txt"]
+
+[project.optional-dependencies]
+dxf = ["cad2d-ir>=0.19.2,<0.20"]
+
+[project.urls]
+Repository = "https://github.com/monozukuri-ai/ezceq"
+
+[project.scripts]
+ezceq = "ezceq.cli:main"
+
+[tool.maturin]
+manifest-path = "crates/ezceq-python/Cargo.toml"
+module-name = "ezceq._core"
+python-source = "src"
+include = [
+    { path = "samples/synthetic/*.ceq", format = "sdist" },
+    { path = "samples/synthetic/*.dxf", format = "sdist" },
+    { path = "samples/synthetic/*.expected.json", format = "sdist" },
+    { path = "tests/python/*.py", format = "sdist" },
+    { path = "crates/ezceq-core/tests/*.rs", format = "sdist" },
+    { path = "docs/usage-ja.md", format = "sdist" },
+]
+exclude = [".internal/**", "**/__pycache__/**", "**/*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]

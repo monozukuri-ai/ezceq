@@ -1,0 +1,32 @@
+{
+  "source": "Hand-drawn independent cases. The elbow origin is the intersection of the two tangents. On the tee, ports 1 and 3 are on the run and port 2 is the smaller branch.",
+  "parts": [
+    {
+      "id": "P00011", "line": 2, "class": "pipe_elbow", "code": ["B01", "05", "01"],
+      "system": "冷水枝管", "system_number": "007", "usage": "A18", "part_number": "E01",
+      "origin": [0, 100, 1500], "representation": "double", "manufacturer": "B2",
+      "nominal_by_port": [50, 50], "outside_diameter_by_port": [60.5, 60.5],
+      "joint_methods": [3, 3, -1, -1], "mass_kg": 2.5, "flow_l_min": 35,
+      "estimate": {"ESC": "101", "ESN": "機械室,東", "ECN": "冷水", "ECC": "0017", "EP": false, "EI": true},
+      "ports": [
+        {"n": 1, "state": "open", "xyz": [0, 0, 1500]},
+        {"n": 2, "state": "open", "xyz": [100, 100, 1500]}
+      ]
+    },
+    {
+      "id": "P00012", "line": 40, "class": "pipe_tee", "code": ["B01", "05", "09"],
+      "system": "冷水本管", "system_number": "008", "usage": "A18", "part_number": "T01",
+      "origin": [500, 100, 1800], "representation": "double", "manufacturer": "B2",
+      "nominal_by_port": [100, 50, 100], "outside_diameter_by_port": [114.3, null, 114.3],
+      "joint_methods": [3, 3, 3, -1], "mass_kg": null, "flow_l_min": null,
+      "estimate": {"ESC": "05", "EP": true, "EI": false},
+      "ports": [
+        {"n": 1, "state": "open", "xyz": [500, 0, 1800]},
+        {"n": 2, "state": "open", "xyz": [600, 100, 1800]},
+        {"n": 3, "state": "open", "xyz": [500, 200, 1800]}
+      ]
+    }
+  ],
+  "port_slot_counts": {"unused": 3, "open": 5, "referenced": 0},
+  "connections": []
+}

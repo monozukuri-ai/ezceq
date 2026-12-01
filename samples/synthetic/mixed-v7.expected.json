@@ -1,0 +1,87 @@
+{
+  "source": "hand-authored fixture",
+  "encoding": "cp932",
+  "header": {
+    "paper_size": "A3",
+    "scale_denominator": 50,
+    "version": "7.0",
+    "vendor_version": "001",
+    "declared_counts": {"D": 2, "P": 2},
+    "comment": "自作試験図",
+    "exporter": "EZCEQ-SYNTHETIC"
+  },
+  "parts": [
+    {
+      "id": "P00001",
+      "block": "P00001ZZ202611220900",
+      "line": 2,
+      "class": "straight_pipe",
+      "code": ["A01", "01", "01"],
+      "system": "冷水送り",
+      "usage": "A18",
+      "origin": [500, 0, 2005],
+      "nominal_by_port": [50, 50],
+      "outside_diameter_by_port": [60.5, 60.5],
+      "ports": [
+        {"n": 1, "xyz": [0, 0, 2000], "state": "open"},
+        {"n": 2, "xyz": [1000, 0, 2010], "state": "referenced", "target": "P00009"}
+      ]
+    },
+    {
+      "id": "D00025",
+      "block": "D00025ZZ202611220900",
+      "line": 40,
+      "class": "straight_rectangular_duct",
+      "pattern": [3, 1],
+      "system": "空調給気",
+      "usage": 1,
+      "origin": [2000, 1000, 2400],
+      "dimensions": {"WA": 400, "HA": 200, "OPN": 0},
+      "ports": [
+        {"n": 1, "xyz": [2000, 1000, 2400], "state": "open"},
+        {"n": 2, "xyz": [2000, 1800, 2400], "state": "open"}
+      ]
+    },
+    {
+      "id": "P00009",
+      "block": "P00009ZZ202611220900",
+      "line": 78,
+      "class": "concentric_reducer",
+      "code": ["B01", "05", "07"],
+      "system": "冷水送り",
+      "usage": "A18",
+      "origin": [1050, 0, 2010.5],
+      "nominal_by_port": [50, 25],
+      "outside_diameter_by_port": [60.5, null],
+      "ports": [
+        {"n": 1, "xyz": [1000, 0, 2010], "state": "referenced", "target": "P00001"},
+        {"n": 2, "xyz": [1100, 0, 2011], "state": "open"}
+      ]
+    },
+    {
+      "id": "D00042",
+      "block": "D00042ZZ202611220900",
+      "line": 116,
+      "class": "straight_round_duct",
+      "pattern": [13, 1],
+      "system": "排気",
+      "usage": 4,
+      "origin": [3000, 1000, 2600],
+      "dimensions": {"DA": 200},
+      "ports": [
+        {"n": 1, "xyz": [3000, 1000, 2600], "state": "open"},
+        {"n": 2, "xyz": [3600, 1000, 2600], "state": "open"}
+      ]
+    }
+  ],
+  "port_slot_counts": {"unused": 8, "open": 6, "referenced": 2},
+  "connections": [{"a": ["P00001", 2], "b": ["P00009", 1]}],
+  "dxf": {
+    "matched_parts": 4,
+    "matched_inserts": 4,
+    "annotation_count": 1,
+    "rotated_part": "D00025",
+    "rotation_degrees": 90,
+    "rotated_outline_bounds_xy": [[1800, 1000], [2200, 1800]]
+  }
+}

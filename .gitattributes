@@ -1,0 +1,2 @@
+samples/synthetic/*.ceq -text
+samples/synthetic/*.dxf -text
