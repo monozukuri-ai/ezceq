@@ -1,2 +1,4 @@
 samples/synthetic/*.ceq -text
 samples/synthetic/*.dxf -text
+LICENSE text eol=lf
+THIRD_PARTY_NOTICES.txt text eol=lf

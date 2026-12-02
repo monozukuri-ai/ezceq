@@ -1,0 +1,241 @@
+name: Release
+
+# Run manually to build and test the release bundle. Push v<workspace version> to publish.
+# Configure a PyPI trusted publisher for this workflow and the pypi environment.
+# Store the crates.io publish token as CARGO_REGISTRY_TOKEN in the crates-io environment.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MATURIN_VERSION: '1.16.0'
+  RUSTUP_TOOLCHAIN: '1.93.0'
+  PYTHONUTF8: '1'
+
+jobs:
+  source:
+    name: Check version, test Rust and build source packages
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check tag against workspace version
+        id: version
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Expected tag v{version}, got {os.environ['GITHUB_REF_NAME']}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}", file=output)
+          PY
+      - name: Test Rust and package the public core crate
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt
+          cargo fmt --all -- --check
+          cargo test --locked --workspace
+          cargo package --locked -p ezceq-core
+          mkdir -p dist
+          cp target/package/*.crate dist/
+      - name: Build and test the sdist
+        run: |
+          python -m pip install "maturin==$MATURIN_VERSION"
+          maturin sdist --out dist
+          sdist=(dist/*.tar.gz)
+          python -m venv .venv
+          .venv/bin/python -m pip install pytest "./${sdist[0]}[dxf]"
+          .venv/bin/python -c 'import cad2d_ir'
+          .venv/bin/python -m pytest -q tests/python
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dist-source
+          overwrite: true
+          path: dist/
+          if-no-files-found: error
+
+  wheels:
+    name: Build and test wheel (${{ matrix.os }})
+    needs: source
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-15, windows-2022]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.10'
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        with:
+          maturin-version: v${{ env.MATURIN_VERSION }}
+          rust-toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
+          manylinux: ${{ runner.os == 'Linux' && '2_28' || 'auto' }}
+          args: --release --locked --strip --out dist
+      - name: Install the wheel and exercise the Python API and CLI
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            py=.venv/Scripts/python.exe
+          else
+            py=.venv/bin/python
+          fi
+          wheels=(dist/*.whl)
+          [[ ${#wheels[@]} == 1 ]]
+          "$py" -m pip install pytest "./${wheels[0]}[dxf]"
+          "$py" -m pip check
+          "$py" -c 'import cad2d_ir'
+          "$py" -m pytest -q tests/python
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dist-${{ matrix.os }}
+          overwrite: true
+          path: dist/*.whl
+          if-no-files-found: error
+
+  bundle:
+    name: Verify archives and record checksums
+    needs: [source, wheels]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          python -m pip install 'twine==7.0.0'
+          python .github/scripts/check_dist.py dist
+          python -m twine check --strict dist/*.whl dist/*.tar.gz
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release-bundle
+          overwrite: true
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Publish ezceq to PyPI
+    needs: bundle
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'monozukuri-ai/ezceq'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-bundle
+          path: dist
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.13.10'
+          enable-cache: false
+      - working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          uv publish --trusted-publishing always --check-url https://pypi.org/simple/ ./*.whl ./*.tar.gz
+
+  crates:
+    name: Publish ezceq-core to crates.io
+    needs: [source, bundle]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'monozukuri-ai/ezceq'
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-bundle
+          path: dist
+      - name: Verify package and check existing registry checksum
+        id: crate
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          crate="ezceq-core-${VERSION}.crate"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo package --locked -p ezceq-core
+          cmp "target/package/$crate" "dist/$crate"
+          status=$(curl --silent --show-error --retry 3 -o "$RUNNER_TEMP/crate-index" \
+            -w '%{http_code}' https://index.crates.io/ez/ce/ezceq-core)
+          case "$status" in
+            200) checksum=$(jq -rs --arg v "$VERSION" 'map(select(.vers == $v))[0].cksum // empty' "$RUNNER_TEMP/crate-index") ;;
+            404) checksum='' ;;
+            *) echo "crates.io index returned HTTP $status" >&2; exit 1 ;;
+          esac
+          if [[ -n "$checksum" ]]; then
+            echo "$checksum  dist/$crate" | sha256sum --check
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload core crate
+        if: steps.crate.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --registry crates-io --locked -p ezceq-core
+
+  github-release:
+    name: Attach verified distributions to GitHub Release
+    needs: [pypi, crates]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-bundle
+          path: dist
+      - name: Complete release for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" --json isDraft >/dev/null; then
+            flags=(--verify-tag --draft --generate-notes)
+            if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$tag" "${flags[@]}"
+          fi
+          remote="$RUNNER_TEMP/release.json"
+          gh release view "$tag" --json assets,isDraft > "$remote"
+          for file in *; do
+            if jq -e --arg name "$file" 'any(.assets[]; .name == $name)' "$remote" >/dev/null; then
+              gh release download "$tag" --pattern "$file" --dir "$RUNNER_TEMP/previous-assets"
+              cmp "$file" "$RUNNER_TEMP/previous-assets/$file"
+            else
+              jq -e '.isDraft' "$remote" >/dev/null
+              gh release upload "$tag" "$file"
+            fi
+          done
+          if jq -e '.isDraft' "$remote" >/dev/null; then gh release edit "$tag" --draft=false; fi
